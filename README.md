@@ -248,6 +248,23 @@ Optional:
 agent-slack message get "https://workspace.slack.com/archives/C123/p1700000000000000" --include-reactions
 ```
 
+### List your reactions
+
+To find messages or files you reacted to, list one page of your own reactions.
+
+```bash
+agent-slack reactions list --workspace https://workspace.slack.com
+# When using organization credentials, pass the target workspace team ID.
+agent-slack reactions list --workspace https://org.enterprise.slack.com --team-id T12345678
+```
+
+This requires `reactions:read`. Message items include `channel_id`, `ts`, and
+`reactions` with emoji names and user IDs from Slack. Filter emoji names and
+user IDs locally. When the JSON includes `next_cursor` or `next_page`, continue
+with `--cursor` or `--page`, respectively, using the same workspace. For legacy
+page numbers with a custom limit, start with `--page 1` and keep that limit on
+each page.
+
 ### Export your own channel text
 
 Use exact inclusive Slack timestamps to export the authenticated user's top-level text from public and private channels. This path excludes DMs and group DMs and does not hydrate messages, resolve users, enrich attachments, or download files.

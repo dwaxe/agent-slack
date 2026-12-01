@@ -206,6 +206,7 @@ export function attachEnterpriseFallback(input: {
   }
   enterpriseFallbackAttached.add(client);
   const rawApi = client.api.bind(client);
+  const rawApiGet = client.apiGet.bind(client);
   const rawApiMultipart = client.apiMultipart.bind(client);
   const route = async <T>(raw: (target: SlackApiClient) => Promise<T>): Promise<T> => {
     const { result, routedViaWorkspaceUrl } = await withEnterpriseFallback({
@@ -222,6 +223,10 @@ export function attachEnterpriseFallback(input: {
   };
   client.api = (method: string, params: Record<string, unknown> = {}) =>
     route((target) => (target === client ? rawApi(method, params) : target.api(method, params)));
+  client.apiGet = (method, params) =>
+    route((target) =>
+      target === client ? rawApiGet(method, params) : target.apiGet(method, params),
+    );
   client.apiMultipart = (method: string, params: Record<string, unknown> = {}) =>
     route((target) =>
       target === client ? rawApiMultipart(method, params) : target.apiMultipart(method, params),

@@ -59,6 +59,9 @@ Use `message get/list` only when their narrower or channel-history behavior is
 actually needed. Deduplicate search queries before running them; hydrate only
 the resulting exact permalinks that matter.
 
+Use `reactions list` for the authenticated user's reaction feed. Filter emoji
+locally and follow the returned cursor or page number when present.
+
 ## Load only what the task needs
 
 - [references/thread-investigation.md](references/thread-investigation.md):
