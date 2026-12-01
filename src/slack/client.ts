@@ -270,48 +270,76 @@ export class SlackApiClient {
         "Browser auth requires workspace URL. Provide --workspace-url or set SLACK_WORKSPACE_URL, or call via a Slack message URL.",
       );
     }
-    const { auth } = this;
-    if (auth.auth_type !== "browser") {
-      throw new Error("Browser API requires browser auth");
-    }
-    return this.browserApi({
+    return this.fetchApi({
       workspaceUrl: this.workspaceUrl,
-      auth,
+      auth: this.auth,
       method,
       params,
+      httpMethod: "POST",
     });
   }
 
-  private async browserApi(input: {
-    workspaceUrl: string;
-    auth: Extract<SlackAuth, { auth_type: "browser" }>;
+  async apiGet(
+    method: string,
+    params: Record<string, unknown> = {},
+  ): Promise<Record<string, unknown>> {
+    if (this.auth.auth_type === "browser" && !this.workspaceUrl) {
+      throw new Error("Browser auth requires workspace URL.");
+    }
+    return this.fetchApi({
+      workspaceUrl: this.workspaceUrl,
+      auth: this.auth,
+      method,
+      params,
+      httpMethod: "GET",
+    });
+  }
+
+  private async fetchApi(input: {
+    workspaceUrl?: string;
+    auth: SlackAuth;
     method: string;
     params: Record<string, unknown>;
+    httpMethod: "GET" | "POST";
     attempt?: number;
   }): Promise<Record<string, unknown>> {
+    const { auth, httpMethod } = input;
     const attempt = input.attempt ?? 0;
-    const workspaceUrl = normalizeSlackWorkspaceUrl(input.workspaceUrl);
-    const url = `${workspaceUrl}/api/${input.method}`;
-    const cleanedEntries = Object.entries(input.params)
-      .filter(([, v]) => v !== undefined)
-      .map(([k, v]) => [k, typeof v === "object" ? JSON.stringify(v) : String(v)]);
-    const formBody = new URLSearchParams({
-      token: input.auth.xoxc_token,
-      ...Object.fromEntries(cleanedEntries),
-    });
+    const workspaceUrl = input.workspaceUrl && normalizeSlackWorkspaceUrl(input.workspaceUrl);
+    const apiBase = workspaceUrl
+      ? auth.auth_type === "browser"
+        ? `${workspaceUrl}/api/`
+        : slackApiUrlForWorkspace(workspaceUrl)
+      : "https://slack.com/api/";
+    // Keep the method a path segment and keep credentials out of the URL.
+    const url = new URL(encodeURIComponent(input.method), apiBase);
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(input.params)) {
+      if (value !== undefined) {
+        params.set(key, typeof value === "object" ? JSON.stringify(value) : String(value));
+      }
+    }
+    const headers: Record<string, string> = { "User-Agent": getUserAgent() };
+    if (auth.auth_type === "browser") {
+      headers.Cookie = `d=${encodeURIComponent(auth.xoxd_cookie)}`;
+      headers.Origin = slackAppOriginForWorkspace(workspaceUrl!);
+    }
+    if (httpMethod === "GET") {
+      headers.Authorization = `Bearer ${auth.auth_type === "browser" ? auth.xoxc_token : auth.token}`;
+      url.search = params.toString();
+    } else if (auth.auth_type === "browser") {
+      headers["Content-Type"] = "application/x-www-form-urlencoded";
+      params.set("token", auth.xoxc_token);
+    }
+
     const timeoutMs = getSlackApiTimeoutMs();
     let response: Response;
     try {
-      response = await fetch(url, {
-        method: "POST",
+      response = await fetch(url.toString(), {
+        method: httpMethod,
         redirect: "error",
-        headers: {
-          Cookie: `d=${encodeURIComponent(input.auth.xoxd_cookie)}`,
-          "Content-Type": "application/x-www-form-urlencoded",
-          Origin: slackAppOriginForWorkspace(workspaceUrl),
-          "User-Agent": getUserAgent(),
-        },
-        body: formBody,
+        headers,
+        body: httpMethod === "POST" ? params : undefined,
         signal: timeoutSignal(timeoutMs),
       });
     } catch (error) {
@@ -329,7 +357,7 @@ export class SlackApiClient {
         throw slackRateLimitError({ method: input.method, retryAfterSec: retryAfter, maxWaitMs });
       }
       await new Promise((r) => setTimeout(r, delayMs));
-      return this.browserApi({
+      return this.fetchApi({
         ...input,
         attempt: attempt + 1,
       });

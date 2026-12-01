@@ -62,10 +62,12 @@ function createGridClients(input?: {
   const enterpriseApi = makeApi("enterprise");
   const workspaceClient = {
     api: workspaceApi,
+    apiGet: workspaceApi,
     apiMultipart: workspaceApi,
   } as unknown as SlackApiClient;
   const enterpriseClient = {
     api: enterpriseApi,
+    apiGet: enterpriseApi,
     apiMultipart: enterpriseApi,
   } as unknown as SlackApiClient;
   const getClientForWorkspace = (async (selector?: string) =>
@@ -97,6 +99,27 @@ describe("attachEnterpriseFallback", () => {
       { client: "workspace", method: "conversations.list" },
       { client: "enterprise", method: "conversations.list" },
     ]);
+  });
+
+  test("retries a GET through the organization with the same workspace team and cursor", async () => {
+    const { workspaceClient, enterpriseClient, getClientForWorkspace } = createGridClients();
+    const params = { team_id: "T12345678", cursor: "next=" };
+    const apiGet = enterpriseClient.apiGet;
+    enterpriseClient.apiGet = (method, forwarded) => {
+      expect(forwarded).toEqual(params);
+      return apiGet(method, forwarded);
+    };
+    const client = attachEnterpriseFallback({
+      getClientForWorkspace,
+      client: workspaceClient,
+      auth: workspaceAuth,
+      workspaceUrl,
+    });
+    await expect(client.apiGet("reactions.list", params)).resolves.toEqual({
+      ok: true,
+      via: "enterprise",
+    });
+    expect(client.routedViaWorkspaceUrl).toBe(enterpriseUrl);
   });
 
   test("a successful call never resolves an organization endpoint", async () => {
