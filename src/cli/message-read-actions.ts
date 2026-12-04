@@ -73,6 +73,9 @@ function pruneMessageListPayload(
       throw new Error("Mention evidence could not be preserved in message list output");
     }
     outputMessage.mention_evidence = mentionEvidence;
+    if (isRecord(sourceMessage) && sourceMessage.reference_source) {
+      outputMessage.reference_source = sourceMessage.reference_source;
+    }
   }
   return pruned;
 }
@@ -261,6 +264,7 @@ export async function handleMessageList(input: {
             includeReactions,
             includeMentionMetadata,
             includeContent: !metadataOnly,
+            includeReferenceSource: !metadataOnly && includeMentionMetadata && maxBodyChars === -1,
             downloadedPaths,
             includeUndownloadedFileMetadata: !metadataOnly && !download,
           });
@@ -418,6 +422,7 @@ export async function handleMessageList(input: {
           includeReactions,
           includeMentionMetadata,
           includeContent: !metadataOnly,
+          includeReferenceSource: !metadataOnly && includeMentionMetadata && maxBodyChars === -1,
           downloadedPaths,
           includeUndownloadedFileMetadata: !metadataOnly && !download,
         });

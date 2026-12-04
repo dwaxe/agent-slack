@@ -11,6 +11,7 @@ export type CompactSlackMessage = {
   thread_ts?: string;
   author?: { user_id?: string; bot_id?: string };
   content?: string;
+  reference_source?: { text: string; rich_text: unknown[]; edited_ts: string | null };
   mention_evidence?: MentionEvidence;
   files?: {
     name?: string;
@@ -40,6 +41,7 @@ export function toCompactMessage(
     includeReactions?: boolean;
     includeMentionMetadata?: boolean;
     includeContent?: boolean;
+    includeReferenceSource?: boolean;
     downloadedPaths?: Record<string, DownloadResult>;
     includeUndownloadedFileMetadata?: boolean;
   },
@@ -82,6 +84,15 @@ export function toCompactMessage(
     thread_ts: msg.thread_ts ?? ((msg.reply_count ?? 0) > 0 ? msg.ts : undefined),
     author: msg.user || msg.bot_id ? { user_id: msg.user, bot_id: msg.bot_id } : undefined,
     content: content ? content : undefined,
+    reference_source: input?.includeReferenceSource
+      ? {
+          text: msg.text,
+          rich_text: Array.isArray(msg.blocks)
+            ? msg.blocks.filter((block) => isRecord(block) && block.type === "rich_text")
+            : [],
+          edited_ts: msg.edited_ts ?? null,
+        }
+      : undefined,
     ...(mentionEvidence ? { mention_evidence: mentionEvidence } : {}),
     files: files && files.length > 0 ? files : undefined,
     reactions: includeReactions ? compactReactions(msg.reactions) : undefined,

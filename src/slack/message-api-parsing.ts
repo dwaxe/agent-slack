@@ -37,6 +37,7 @@ export function toSlackMessageSummary(input: {
     channel_id: input.channelId,
     ts: getString(input.message.ts) ?? input.fallbackTs ?? "",
     thread_ts: getString(input.message.thread_ts),
+    edited_ts: isRecord(input.message.edited) ? getString(input.message.edited.ts) : undefined,
     reply_count: getNumber(input.message.reply_count),
     user: getString(input.message.user),
     bot_id: getString(input.message.bot_id),

@@ -344,3 +344,54 @@ describe("message list attachment downloads", () => {
     expect(await readFile(String(file.path), "utf8")).toBe("attachment bytes");
   });
 });
+
+test("complete full-body reads preserve raw link boundaries and edit timestamps", async () => {
+  const text = "<https://ci.example?ref=&lt;https://github.com/example/repo/pull/42&gt;|build>";
+  const blocks = [
+    {
+      type: "rich_text",
+      elements: [
+        {
+          type: "rich_text_section",
+          elements: [
+            {
+              type: "link",
+              url: "https://ci.example",
+              text: "[https://github.com/example/repo/pull/42]",
+            },
+          ],
+        },
+      ],
+    },
+  ];
+  const { ctx } = createContext({
+    "conversations.replies": {
+      has_more: false,
+      messages: [
+        {
+          ts: ROOT_TS,
+          text,
+          blocks,
+          user: "U1234567890",
+          reply_count: 1,
+          edited: { ts: REPLY_TS },
+        },
+        { ts: REPLY_TS, text: "", user: "U1234567891", thread_ts: ROOT_TS },
+      ],
+    },
+  });
+  const result = await handleMessageList({
+    ctx,
+    targetInput: "C1234567890",
+    options: {
+      maxBodyChars: "-1",
+      threadTs: ROOT_TS,
+      includeMentionMetadata: true,
+      download: false,
+    },
+  });
+  expect(result.messages).toMatchObject([
+    { reference_source: { text, rich_text: blocks, edited_ts: REPLY_TS } },
+    { reference_source: { text: "", rich_text: [], edited_ts: null } },
+  ]);
+});
