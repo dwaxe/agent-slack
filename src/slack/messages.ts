@@ -33,6 +33,7 @@ export type SlackMessageSummary = {
   channel_id: string;
   ts: string;
   thread_ts?: string;
+  edited_ts?: string;
   reply_count?: number;
   user?: string;
   bot_id?: string;
