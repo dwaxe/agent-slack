@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { renderSlackMessageContent } from "../src/slack/render.ts";
+import { renderSlackMessageAuthorContent, renderSlackMessageContent } from "../src/slack/render.ts";
 
 describe("renderSlackMessageContent", () => {
   test("prefers blocks", () => {
@@ -332,5 +332,26 @@ describe("renderSlackMessageContent", () => {
     expect(rendered).toContain("Main content");
     expect(rendered).toContain("Bot notification");
     expect(rendered).toContain("Details here");
+  });
+});
+
+describe("renderSlackMessageAuthorContent", () => {
+  test("renders message blocks without reading attachments", () => {
+    const msg = {
+      text: "Fallback text",
+      blocks: [{ type: "section", text: { type: "mrkdwn", text: "<https://example.com|View>" } }],
+      get attachments() {
+        throw new Error("Unexpected attachment access");
+      },
+    };
+    expect(renderSlackMessageAuthorContent(msg)).toBe("[View](https://example.com)");
+  });
+
+  test("falls back to message text when blocks yield no content", () => {
+    const msg = {
+      text: "Fallback text",
+      blocks: [{ type: "divider" }],
+    };
+    expect(renderSlackMessageAuthorContent(msg)).toBe("Fallback text");
   });
 });

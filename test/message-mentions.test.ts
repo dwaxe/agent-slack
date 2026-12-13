@@ -385,6 +385,7 @@ describe("compact message notification mentions", () => {
         ts: root.ts,
         author: { user_id: "U99999999" },
         content: "Ping <!subteam^S11111111>",
+        author_content: root.text,
         mention_evidence: {
           schema: 2,
           complete: true,
@@ -396,6 +397,7 @@ describe("compact message notification mentions", () => {
         ts: reply.ts,
         author: { user_id: "U88888888" },
         content: reply.text,
+        author_content: reply.text,
         mention_evidence: {
           schema: 2,
           complete: true,

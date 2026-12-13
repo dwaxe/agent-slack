@@ -25,6 +25,9 @@ returns chronological messages; strict thread automation must require
 `thread_complete: true`. `message export-own` is an exact inclusive,
 schema-versioned, non-DM window; reject `complete: false`.
 
+Use `author_content` in compact message output to attribute requests or links to
+the message author. `content` can include link previews and other attachments.
+
 Use `--max-body-chars`, `--max-content-chars`, counts-only modes, and
 metadata-only modes to bound output. Metadata-only message search returns only
 verified `channel_id`, `ts`, and `permalink` and never hydrates bodies or files.

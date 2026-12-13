@@ -241,6 +241,10 @@ agent-slack message list "#general" --with-reaction eyes --oldest "1770165109.00
 agent-slack message list "#general" --without-reaction dart --oldest "1770165109.000000" --limit 20
 ```
 
+In compact message output, `author_content` contains Markdown from the message's
+own blocks or text. The `content` field can also include link previews and other
+attachments.
+
 Optional:
 
 ```bash

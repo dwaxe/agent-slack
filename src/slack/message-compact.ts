@@ -1,6 +1,6 @@
 import type { SlackMessageSummary } from "./messages.ts";
 import type { DownloadResult } from "./files.ts";
-import { renderSlackMessageContent } from "./render.ts";
+import { renderSlackMessageAuthorContent, renderSlackMessageContent } from "./render.ts";
 import { getNumber, getString, isRecord } from "../lib/object-type-guards.ts";
 import { collectDirectMessageMentions, type MentionEvidence } from "./message-mentions.ts";
 import { isUserId } from "./user-id.ts";
@@ -11,6 +11,7 @@ export type CompactSlackMessage = {
   thread_ts?: string;
   author?: { user_id?: string; bot_id?: string };
   content?: string;
+  author_content?: string;
   reference_source?: { text: string; rich_text: unknown[]; edited_ts: string | null };
   mention_evidence?: MentionEvidence;
   files?: {
@@ -47,16 +48,18 @@ export function toCompactMessage(
   },
 ): CompactSlackMessage {
   const maxBodyChars = input?.maxBodyChars ?? 8000;
+  const includeContent = input?.includeContent !== false;
   const includeReactions = input?.includeReactions ?? false;
   const mentionEvidence = input?.includeMentionMetadata
     ? collectDirectMessageMentions(msg)
     : undefined;
 
-  const rendered = input?.includeContent === false ? undefined : renderSlackMessageContent(msg);
-  const content =
-    rendered !== undefined && maxBodyChars >= 0 && rendered.length > maxBodyChars
-      ? `${rendered.slice(0, maxBodyChars)}\n…`
-      : rendered;
+  const content = includeContent
+    ? compactBody(renderSlackMessageContent(msg), maxBodyChars)
+    : undefined;
+  const authorContent = includeContent
+    ? compactBody(renderSlackMessageAuthorContent(msg), maxBodyChars)
+    : undefined;
 
   const files = msg.files
     ?.map((f) => {
@@ -83,7 +86,8 @@ export function toCompactMessage(
     ts: msg.ts,
     thread_ts: msg.thread_ts ?? ((msg.reply_count ?? 0) > 0 ? msg.ts : undefined),
     author: msg.user || msg.bot_id ? { user_id: msg.user, bot_id: msg.bot_id } : undefined,
-    content: content ? content : undefined,
+    content,
+    author_content: authorContent,
     reference_source: input?.includeReferenceSource
       ? {
           text: msg.text,
@@ -98,6 +102,13 @@ export function toCompactMessage(
     reactions: includeReactions ? compactReactions(msg.reactions) : undefined,
     forwarded_threads: extractForwardedThreads(msg.attachments),
   };
+}
+
+function compactBody(content: string, maxBodyChars: number): string | undefined {
+  if (maxBodyChars >= 0 && content.length > maxBodyChars) {
+    return `${content.slice(0, maxBodyChars)}\n…`;
+  }
+  return content || undefined;
 }
 
 export function compactReactions(
