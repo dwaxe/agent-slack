@@ -25,6 +25,12 @@ export function renderSlackMessageContent(msg: unknown): string {
   return "";
 }
 
+export function renderSlackMessageAuthorContent(msg: unknown): string {
+  const msgObj = isRecord(msg) ? msg : {};
+  const mrkdwn = extractMrkdwnFromBlocks(msgObj.blocks).trim() || getString(msgObj.text).trim();
+  return slackMrkdwnToMarkdown(mrkdwn).trim();
+}
+
 function extractMrkdwnFromBlocks(blocks: unknown): string {
   if (!Array.isArray(blocks)) {
     return "";

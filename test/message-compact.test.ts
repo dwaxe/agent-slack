@@ -15,6 +15,59 @@ function makeMessage(files?: SlackMessageSummary["files"]): SlackMessageSummary 
 }
 
 describe("toCompactMessage", () => {
+  const reviewRequest = "Please review this pull request";
+  const pullRequestTitle = "Fix login bug";
+  const pullRequestUrl = "https://github.com/example/project/pull/42";
+  const renderedRequest = `[${pullRequestTitle}](${pullRequestUrl})\n${reviewRequest}`;
+
+  test("includes an author-written review request and pull request link in author_content", () => {
+    const msg = {
+      ...makeMessage(),
+      text: `<${pullRequestUrl}|${pullRequestTitle}>\n${reviewRequest}`,
+    };
+    const compact = toCompactMessage(msg);
+    expect(compact.content).toBe(renderedRequest);
+    expect(compact.author_content).toBe(renderedRequest);
+  });
+
+  test("excludes a link preview's review request and pull request link from author_content", () => {
+    const msg = {
+      ...makeMessage(),
+      text: "Thanks for the update.",
+      attachments: [
+        {
+          from_url: pullRequestUrl,
+          title: pullRequestTitle,
+          title_link: pullRequestUrl,
+          text: reviewRequest,
+        },
+      ],
+    };
+    const compact = toCompactMessage(msg);
+    expect(compact.content).toBe(renderedRequest);
+    expect(compact.author_content).toBe("Thanks for the update.");
+  });
+
+  test("omits both body fields when content is disabled", () => {
+    const compact = toCompactMessage(makeMessage(), { includeContent: false });
+    expect(compact.content).toBeUndefined();
+    expect(compact.author_content).toBeUndefined();
+  });
+
+  test("applies maxBodyChars to both body fields", () => {
+    const msg = { ...makeMessage(), attachments: [{ text: "preview text" }] };
+    const compact = toCompactMessage(msg, { maxBodyChars: 4 });
+    expect(compact.content).toBe("prev\n…");
+    expect(compact.author_content).toBe("hell\n…");
+  });
+
+  test("omits author_content when only the link preview has text", () => {
+    const msg = { ...makeMessage(), text: " \n ", attachments: [{ text: "Preview text" }] };
+    const compact = toCompactMessage(msg);
+    expect(compact.content).toBe("Preview text");
+    expect(compact.author_content).toBeUndefined();
+  });
+
   test("includes file with path on successful download", () => {
     const msg = makeMessage([
       {
