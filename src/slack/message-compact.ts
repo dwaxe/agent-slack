@@ -12,7 +12,12 @@ export type CompactSlackMessage = {
   author?: { user_id?: string; bot_id?: string };
   content?: string;
   author_content?: string;
-  reference_source?: { text: string; rich_text: unknown[]; edited_ts: string | null };
+  reference_source?: {
+    text: string;
+    rich_text: unknown[];
+    edited_ts: string | null;
+    attachments: ReturnType<typeof projectAttachments>;
+  };
   mention_evidence?: MentionEvidence;
   files?: {
     name?: string;
@@ -95,6 +100,7 @@ export function toCompactMessage(
             ? msg.blocks.filter((block) => isRecord(block) && block.type === "rich_text")
             : [],
           edited_ts: msg.edited_ts ?? null,
+          attachments: projectAttachments(msg.attachments),
         }
       : undefined,
     ...(mentionEvidence ? { mention_evidence: mentionEvidence } : {}),
@@ -102,6 +108,33 @@ export function toCompactMessage(
     reactions: includeReactions ? compactReactions(msg.reactions) : undefined,
     forwarded_threads: extractForwardedThreads(msg.attachments),
   };
+}
+
+function projectAttachments(attachments: unknown) {
+  if (attachments === undefined || attachments === null) {
+    return [];
+  }
+  if (!Array.isArray(attachments)) {
+    return null;
+  }
+  return attachments.map((attachment) => {
+    if (!isRecord(attachment)) {
+      return null;
+    }
+    const { channel_id, ts, from_url, pretext, title_link, text, fallback, fields } = attachment;
+    return {
+      channel_id,
+      ts,
+      from_url,
+      pretext,
+      title_link,
+      text,
+      fallback,
+      fields: Array.isArray(fields)
+        ? fields.map((field) => (isRecord(field) ? { value: field.value } : null))
+        : fields,
+    };
+  });
 }
 
 function compactBody(content: string, maxBodyChars: number): string | undefined {

@@ -364,6 +364,13 @@ test("complete full-body reads preserve raw link boundaries and edit timestamps"
       ],
     },
   ];
+  const source = {
+    channel_id: "C2345678901",
+    ts: ROOT_TS,
+    from_url: "https://workspace.slack.com/archives/C2345678901/p1700000000000001",
+    text: "https://github.com/example/repo/pull/42\nhttps://github.com/example/repo/pull/43",
+  };
+  const preview = { title_link: "https://github.com/example/repo/pull/99" };
   const { ctx } = createContext({
     "conversations.replies": {
       has_more: false,
@@ -375,6 +382,10 @@ test("complete full-body reads preserve raw link boundaries and edit timestamps"
           user: "U1234567890",
           reply_count: 1,
           edited: { ts: REPLY_TS },
+          attachments: [
+            { ...source, is_share: true },
+            { ...preview, title: "https://github.com/example/repo/pull/100" },
+          ],
         },
         { ts: REPLY_TS, text: "", user: "U1234567891", thread_ts: ROOT_TS },
       ],
@@ -390,8 +401,17 @@ test("complete full-body reads preserve raw link boundaries and edit timestamps"
       download: false,
     },
   });
+  const [root] = result.messages as { reference_source: { attachments: unknown } }[];
+  expect(JSON.parse(JSON.stringify(root?.reference_source.attachments))).toEqual([source, preview]);
   expect(result.messages).toMatchObject([
-    { reference_source: { text, rich_text: blocks, edited_ts: REPLY_TS } },
-    { reference_source: { text: "", rich_text: [], edited_ts: null } },
+    {
+      reference_source: {
+        text,
+        rich_text: blocks,
+        edited_ts: REPLY_TS,
+        attachments: [source, preview],
+      },
+    },
+    { reference_source: { text: "", rich_text: [], edited_ts: null, attachments: [] } },
   ]);
 });
