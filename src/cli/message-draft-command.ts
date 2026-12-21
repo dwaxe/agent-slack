@@ -25,15 +25,23 @@ export function registerMessageDraftCommand(input: { messageCmd: Command; ctx: C
     .option("--workspace <url>", "Workspace selector (full URL or unique substring)")
     .option("--limit <n>", "Max drafts to return")
     .option("--all", "Include sent/inactive drafts")
-    .action(async (options: { workspace?: string; limit?: string; all?: boolean }) => {
-      try {
-        const payload = await listDraftsAction({ ctx: input.ctx, options });
-        console.log(JSON.stringify(payload, null, 2));
-      } catch (err: unknown) {
-        console.error(input.ctx.errorMessage(err));
-        process.exitCode = 1;
-      }
-    });
+    .option("--require-complete", "Fail if Slack cannot prove the draft inventory complete")
+    .action(
+      async (options: {
+        workspace?: string;
+        limit?: string;
+        all?: boolean;
+        requireComplete?: boolean;
+      }) => {
+        try {
+          const payload = await listDraftsAction({ ctx: input.ctx, options });
+          console.log(JSON.stringify(payload, null, 2));
+        } catch (err: unknown) {
+          console.error(input.ctx.errorMessage(err));
+          process.exitCode = 1;
+        }
+      },
+    );
 
   draftCmd
     .command("create")
