@@ -135,7 +135,9 @@ export async function listDrafts(
           destinations.length === 0 ||
           destinations.length !== draft.destinations.length ||
           destinations.some((destination) => {
-            if (!isRecord(destination)) return true;
+            if (!isRecord(destination)) {
+              return true;
+            }
             const channel = destination.channel_id;
             const thread = destination.thread_ts;
             return (
