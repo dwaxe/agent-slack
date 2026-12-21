@@ -108,15 +108,53 @@ export function parseDraftRecord(raw: unknown): SlackDraft | null {
 
 export async function listDrafts(
   client: SlackApiClient,
-  options?: { limit?: number; activeOnly?: boolean },
+  options?: { limit?: number; activeOnly?: boolean; requireComplete?: boolean },
 ): Promise<{ drafts: SlackDraft[]; has_more: boolean }> {
   const resp = await client.api("drafts.list", {
     is_active: options?.activeOnly === false ? undefined : true,
     limit: options?.limit,
   });
-  const drafts = asArray(resp.drafts)
+  const records = asArray(resp.drafts);
+  const drafts = records
     .map(parseDraftRecord)
     .filter((draft): draft is SlackDraft => draft !== null);
+  if (options?.requireComplete) {
+    if (!Array.isArray(resp.drafts) || resp.has_more !== false) {
+      throw new Error("Slack did not prove the native draft list complete");
+    }
+    if (
+      drafts.length !== records.length ||
+      new Set(drafts.map((draft) => draft.id)).size !== drafts.length ||
+      records.some((raw, index) => {
+        const draft = drafts[index];
+        const destinations = isRecord(raw) ? raw.destinations : undefined;
+        return (
+          !draft ||
+          !/^Dr[A-Z0-9]+$/.test(draft.id) ||
+          !Array.isArray(destinations) ||
+          destinations.length === 0 ||
+          destinations.length !== draft.destinations.length ||
+          destinations.some((destination) => {
+            if (!isRecord(destination)) {
+              return true;
+            }
+            const channel = destination.channel_id;
+            const thread = destination.thread_ts;
+            return (
+              typeof channel !== "string" ||
+              !/^[CGD][A-Z0-9]+$/.test(channel) ||
+              (thread !== undefined &&
+                thread !== null &&
+                thread !== "" &&
+                (typeof thread !== "string" || !/^\d+\.\d{6}$/.test(thread)))
+            );
+          })
+        );
+      })
+    ) {
+      throw new Error("Slack returned invalid native draft records");
+    }
+  }
   return { drafts, has_more: resp.has_more === true };
 }
 

@@ -41,7 +41,7 @@ function runDraftOperation<T>(input: {
 
 export async function listDraftsAction(input: {
   ctx: CliContext;
-  options: { workspace?: string; limit?: string; all?: boolean };
+  options: { workspace?: string; limit?: string; all?: boolean; requireComplete?: boolean };
 }): Promise<Record<string, unknown>> {
   const workspaceUrl = input.ctx.effectiveWorkspaceUrl(input.options.workspace);
   return await input.ctx.withAutoRefresh({
@@ -56,6 +56,7 @@ export async function listDraftsAction(input: {
           const { drafts } = await listDrafts(draftClient, {
             limit: normalizeScheduleLimit(input.options.limit),
             activeOnly: !input.options.all,
+            requireComplete: input.options.requireComplete,
           });
           return hydrateChannelNames(draftClient, drafts);
         },
@@ -64,6 +65,7 @@ export async function listDraftsAction(input: {
         ok: true,
         drafts: hydrated,
         count: hydrated.length,
+        ...(input.options.requireComplete ? { complete: true } : {}),
         ...routedViaNote(routedViaWorkspaceUrl),
       };
     },

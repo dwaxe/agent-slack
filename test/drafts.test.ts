@@ -128,6 +128,34 @@ describe("parseDraftRecord", () => {
 });
 
 describe("listDrafts", () => {
+  test("strict listing requires a complete provider result", async () => {
+    const { client } = createClient({
+      "drafts.list": { ok: true, drafts: [rawDraft], has_more: false },
+    });
+    expect((await listDrafts(client, { requireComplete: true })).drafts).toHaveLength(1);
+
+    for (const has_more of [true, undefined]) {
+      const incomplete = createClient({ "drafts.list": { ok: true, drafts: [], has_more } });
+      await expect(listDrafts(incomplete.client, { requireComplete: true })).rejects.toThrow(
+        "did not prove the native draft list complete",
+      );
+    }
+  });
+
+  test("strict listing refuses records that would be dropped or misaddressed", async () => {
+    for (const drafts of [
+      [{ destinations: [{ channel_id: "C123" }] }],
+      [{ ...rawDraft, destinations: [{ channel_id: "C123", thread_ts: 10 }] }],
+      [{ ...rawDraft, destinations: [{ channel_id: "C123" }, {}] }],
+      [rawDraft, rawDraft],
+    ]) {
+      const { client } = createClient({ "drafts.list": { ok: true, drafts, has_more: false } });
+      await expect(listDrafts(client, { requireComplete: true })).rejects.toThrow(
+        "invalid native draft records",
+      );
+    }
+  });
+
   test("requests active drafts and parses the result", async () => {
     const { client, calls } = createClient({
       "drafts.list": { ok: true, drafts: [rawDraft, { not: "a draft" }], has_more: true },

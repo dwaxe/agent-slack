@@ -69,3 +69,8 @@ reply needs the source permalink/thread.
 
 Use `--no-download` when metadata is enough. Never expose credentials or
 presigned/private download URLs.
+
+Use `message draft list --require-complete` before inferring that a native draft
+is absent. It returns `complete: true` only when Slack reports a complete list
+and every draft and destination can be accounted for. A failed read does not
+establish absence.
