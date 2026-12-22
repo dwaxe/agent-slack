@@ -52,6 +52,9 @@ export function getPackageVersion(): string {
   return cachedVersion;
 }
 
+const DESKTOP_SLACK_USER_AGENT =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Slack/4.43.51 Chrome/134.0.6998.179 Electron/35.1.3 Safari/537.36";
+
 export function getUserAgent(): string {
-  return `agent-slack/${getPackageVersion()}`;
+  return DESKTOP_SLACK_USER_AGENT;
 }

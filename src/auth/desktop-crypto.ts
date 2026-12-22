@@ -6,47 +6,46 @@ import { join } from "node:path";
 import { isRecord } from "../lib/object-type-guards.ts";
 import { getKeychainTimeoutMs } from "./keychain.ts";
 
-const IS_MACOS = process.platform === "darwin";
-const IS_LINUX = process.platform === "linux";
+export type SafeStorageDeps = {
+  platform?: NodeJS.Platform;
+  execFileSync?: typeof execFileSync;
+};
 
-export function getSafeStoragePasswords(prefix: string): string[] {
-  if (IS_MACOS) {
+export function getSafeStoragePasswords(prefix: string, deps?: SafeStorageDeps): string[] {
+  const currentPlatform = deps?.platform ?? process.platform;
+  const runExecFileSync = deps?.execFileSync ?? execFileSync;
+
+  if (currentPlatform === "darwin") {
     // Electron ("Slack Key") and Mac App Store ("Slack App Store Key") builds
     // store separate Safe Storage passwords under the same service name.
-    // Query each known account explicitly, then fall back to service-only
-    // lookups to catch unknown account names.
+    // Query only Slack Safe Storage and short-circuit on the first hit so
+    // unattended desktop imports never probe unrelated browser Keychain items.
     const keychainQueries: { service: string; account?: string }[] = [
       { service: "Slack Safe Storage", account: "Slack Key" },
       { service: "Slack Safe Storage", account: "Slack App Store Key" },
       { service: "Slack Safe Storage" },
-      { service: "Chrome Safe Storage" },
-      { service: "Chromium Safe Storage" },
     ];
-    const passwords: string[] = [];
     for (const q of keychainQueries) {
       try {
         const args = ["-w", "-s", q.service];
         if (q.account) {
           args.push("-a", q.account);
         }
-        const out = execFileSync("security", ["find-generic-password", ...args], {
+        const out = runExecFileSync("security", ["find-generic-password", ...args], {
           encoding: "utf8",
           stdio: ["ignore", "pipe", "ignore"],
           timeout: getKeychainTimeoutMs(),
         }).trim();
         if (out) {
-          passwords.push(out);
+          return [out];
         }
       } catch {
         // continue
       }
     }
-    if (passwords.length > 0) {
-      return [...new Set(passwords)];
-    }
   }
 
-  if (IS_LINUX) {
+  if (currentPlatform === "linux") {
     const attributes: string[][] = [
       ["application", "com.slack.Slack"],
       ["application", "Slack"],
@@ -56,7 +55,7 @@ export function getSafeStoragePasswords(prefix: string): string[] {
     const passwords: string[] = [];
     for (const pair of attributes) {
       try {
-        const out = execFileSync("secret-tool", ["lookup", ...pair], {
+        const out = runExecFileSync("secret-tool", ["lookup", ...pair], {
           encoding: "utf8",
           stdio: ["ignore", "pipe", "ignore"],
           timeout: getKeychainTimeoutMs(),
